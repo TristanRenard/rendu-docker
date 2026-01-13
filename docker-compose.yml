@@ -1,0 +1,55 @@
+services:
+  pg_database:
+    build: ./database
+    container_name: pg_database
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quiz_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quiz_password}
+      POSTGRES_DB: ${POSTGRES_DB:-quiz_db}
+    ports:
+      - "5432:5432"
+    networks:
+      - quiz_network
+
+  backend:
+    build: ./backend
+    container_name: quiz_backend
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-quiz_user}:${POSTGRES_PASSWORD:-quiz_password}@pg_database:5432/${POSTGRES_DB:-quiz_db}
+    ports:
+      - "3007:3007"
+    networks:
+      - quiz_network
+    depends_on:
+      pg_database:
+        condition: service_healthy
+
+  frontend:
+    build: ./
+    container_name: quiz_frontend
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    ports:
+      - "8080:80"
+    networks:
+      - quiz_network
+
+
+networks:
+  quiz_network:
+    driver: bridge
+
+volumes:
+  pgdata:
